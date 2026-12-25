@@ -140,7 +140,7 @@ const groupe = (titre, l) => l.length ? `<div><p class="doux">${titre} (${l.leng
 /** Seule la première question à choix du formulaire est montrée. */
 function sondage(s) { const total = s.reponses.length + s.autres, r = moi && s.reponses.includes(moi);
   return `<article class="rdv"><h2>${e(s.titre)}</h2>${neuf(s.lien)}${atteinte(s.reponses, s.autres)}
-  ${s.ouvert && /^https:/.test(s.lien) ? `<div class="ligne"><a class="bouton ${r ? "" : "or"}" href="${e(s.lien)}" target="_blank" rel="noopener">${r ? "Ouvrir le sondage" : "Répondre au sondage"}</a></div>` : `<p class="doux">Ce sondage est terminé.</p>`}
+  ${s.ouvert && /^https:/.test(s.lien) ? `<div class="ligne"><a class="bouton ${r ? "" : "or"}" href="${e(/^https:/.test(s.page) ? s.page : s.lien)}" target="_blank" rel="noopener">${r ? "Ouvrir le sondage" : "Répondre au sondage"}</a></div>` : `<p class="doux">Ce sondage est terminé.</p>`}
   ${s.questions.slice(0, 1).map(q => { const l = [...q.choix].sort((a, b) => b.nb - a.nb), haut = l[0]?.nb;
     return `<section class="question"><h3>${e(q.titre)}</h3>${q.plusieurs ? `<p class="doux">Plusieurs choix possibles</p>` : ""}<ul>${l.map(c => `<li class="${c.nb && c.nb === haut ? "tete1" : ""}"><p><span>${e(c.texte)}${c.ajout ? ` <em>(idée ajoutée)</em>` : ""}</span><b>${c.nb}</b></p><div class="barre"><i style="width:${total ? c.nb / total * 100 : 0}%"></i></div></li>`).join("")}</ul></section>` }).join("")}
   <details class="qui-repond"><summary>Qui a répondu, qui manque</summary><div class="recap">${groupe("Ont répondu", s.reponses.map(id => ({ id })))}${groupe("Pas encore répondu", manquantes(s.reponses))}</div></details></article>` }
