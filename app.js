@@ -157,7 +157,7 @@ function rdv() {
   ${groupe("Elles viennent", oui)}
   <details class="qui-repond"><summary>Voir qui manque</summary><div class="recap">${groupe("Ne viennent pas", non)}${groupe("Pas encore répondu", manquantes(p.reponses.map(x => x.id)))}</div></details>` : ""}</div>`;
 }
-function passe(p, ouvert) { const ph = D.photos.find(x => x.album === p.date), oui = p.reponses.filter(r => r.oui);
+function passe(p, ouvert) { const ph = D.photos.find(x => x.album === p.date), oui = p.reponses.filter(r => r.oui && membre(r.id)); // seulement les membres
   return `<details${ouvert ? " open" : ""}><summary>${datebloc(p.date)}<div><h3>${e(p.titre)}</h3><p class="doux">${e(p.lieu)}</p></div></summary>
   <div class="recap">${ph ? photo(ph.id, album(p.date)) : ""}${p.lieu ? `<p>Lieu : ${carteLieu(p.lieu)}</p>` : ""}<p>${liens(p.recap || "Le récap arrive bientôt.")}</p>${p.points.length ? `<ul>${p.points.map(x => `<li>${liens(x)}</li>`).join("")}</ul>` : ""}${oui.length ? `<p class="doux">Elles avaient répondu présentes :</p>${visages(oui)}` : ""}</div></details>` }
 const bande = l => l.length ? `<div class="bande${l.length > 1 ? " plusieurs" : ""}">${l.map((p, i) => `<button data-grande="${e(p)}" aria-label="Agrandir la photo ${i + 1}">${photo(p)}</button>`).join("")}</div>` : "";
