@@ -52,7 +52,7 @@ summary .jour{font-size:38px;flex:0 0 84px}summary .jour small{font-size:13px;ma
 .photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:22px}figure{margin:0}figure img{width:100%;border-radius:14px}figcaption{margin-top:8px;color:var(--rose);font-size:15px}
 .note{font-size:14px;color:var(--rose);margin-top:18px}
 @media(min-width:700px){.fresque{grid-template-columns:repeat(10,1fr);margin:0}h1{font-size:44px}}
-.cache{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.cache:focus-visible+*,label:has(+.cache:focus-visible){outline:3px solid var(--corail);outline-offset:3px}
+.cache{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.clavier .cache:focus-visible+*,.clavier label:has(+.cache:focus-visible){outline:3px solid var(--corail);outline-offset:3px}
 .etiquette{font-weight:600;font-size:15px}button:disabled{opacity:.6}
 .vignettes{display:flex;flex-wrap:wrap;gap:8px}.vignettes:empty{display:none}.vignettes button{padding:0;border-radius:12px;overflow:hidden;position:relative;width:76px;height:76px}.vignettes img{width:100%;height:100%;object-fit:cover}.vignettes span{position:absolute;right:4px;top:4px;background:var(--nuit);color:var(--clair);border-radius:50%;width:22px;height:22px;font:700 14px/22px "DM Sans"}
 img[data-src]{background:#5a1a25}.visages .lettre{width:46px;height:46px;border-radius:50%;border:2px solid var(--or);display:grid;place-items:center;font-weight:700;color:var(--or)}
@@ -72,4 +72,5 @@ nav a{position:relative}.pastille{position:absolute;top:0;left:calc(50% + 6px);m
 .notifs ol{margin:0;padding-left:22px;display:grid;gap:10px}
 header{position:relative;max-width:1000px;margin:auto}#cloche{position:absolute;top:18px;right:14px;width:48px;height:48px;padding:0;border:0;background:var(--nuit)}#cloche svg{width:26px;height:26px;fill:none;stroke:var(--or);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#cloche span:not(:empty){position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--corail);color:#2B070D;font:700 13px/22px "DM Sans",sans-serif}.ferme #cloche{display:none}
 #notifs{display:grid;gap:26px;margin-bottom:22px}#notifs section{margin:0}#notifs .rdv{background:var(--fond)}
-main:focus-visible{outline:0}
+/* Le contour de repérage n'apparaît que si on navigue au clavier, jamais au toucher */
+html:not(.clavier) :focus-visible,main:focus-visible{outline:0!important}

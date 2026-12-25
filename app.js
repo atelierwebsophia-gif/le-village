@@ -259,6 +259,8 @@ document.addEventListener("submit", async ev => { ev.preventDefault(); const f =
     if (await pendant(b, async () => { while (photosSoiree.length) { await envoyer("photo", { pour: "soiree", album: a, qui: moi, donnees: photosSoiree[0] }); photosSoiree.shift(); vignettes(photosSoiree, "#pApercu") } })) { $("#dlgPhotos").close(); await recharger().catch(() => {}); dire("Merci pour les photos !") } } });
 if (DEMO) document.addEventListener("click", ev => { const a = ev.target.closest('a[href^="tel:"],a[href^="mailto:"],a[href^="sms:"]'); if (!a) return;
   dire("Si rien ne s'ouvre, c'est l'aperçu qui bloque. Dans la vraie app, ça s'ouvre directement.") });
+addEventListener("keydown", e => { if (e.key === "Tab") document.documentElement.classList.add("clavier") });
+addEventListener("pointerdown", () => document.documentElement.classList.remove("clavier"));
 addEventListener("hashchange", () => { $("#dlgNotifs").close(); aller() });
 ouvrir();
 
