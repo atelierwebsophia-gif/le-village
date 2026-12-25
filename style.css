@@ -72,3 +72,4 @@ nav a{position:relative}.pastille{position:absolute;top:0;left:calc(50% + 6px);m
 .notifs ol{margin:0;padding-left:22px;display:grid;gap:10px}
 header{position:relative;max-width:1000px;margin:auto}#cloche{position:absolute;top:18px;right:14px;width:48px;height:48px;padding:0;border:0;background:var(--nuit)}#cloche svg{width:26px;height:26px;fill:none;stroke:var(--or);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#cloche span:not(:empty){position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--corail);color:#2B070D;font:700 13px/22px "DM Sans",sans-serif}.ferme #cloche{display:none}
 #notifs{display:grid;gap:26px;margin-bottom:22px}#notifs section{margin:0}#notifs .rdv{background:var(--fond)}
+main:focus-visible{outline:0}
