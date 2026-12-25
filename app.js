@@ -78,10 +78,10 @@ const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfo
 const installee = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const possible = () => !DEMO && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let inviter = null, abonnee = false, cle = null;
-addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); inviter = ev; if (D && vue === "accueil") afficher() });
+addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); inviter = ev; if (D) cloche() });
 function blocNotifs() {
   if (abonnee) return `<section class="rdv notifs"><h2>Notifications activées</h2><p>Tu es prévenue dès qu'il y a du nouveau au Village.</p><div class="ligne"><button data-notif="non">Les couper</button></div></section>`;
-  const guide = `<ol><li>Ouvre cette page dans Safari et touche <b>Partager</b> (le carré avec une flèche, parfois derrière les trois points).</li><li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvre l'app avec sa nouvelle icône, tape le code, puis touche <b>Activer les notifications</b>.</li></ol>`;
+  const guide = `<ol><li>Ouvre cette page dans Safari et touche <b>Partager</b> (le carré avec une flèche, parfois derrière les trois points).</li><li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvre l'app avec sa nouvelle icône, tape le code, touche la cloche en haut à droite, puis <b>Activer les notifications</b>.</li></ol>`;
   const refuse = possible() && Notification.permission === "denied", pret = DEMO || possible() && !(iphone && !installee);
   return `<section class="rdv notifs"><h2>Sois prévenue des nouveautés</h2><p>Nouvelle membre, offre, actu, sondage ou rencontre : ton téléphone te le dit.</p>
   ${refuse ? `<p>Les notifications sont bloquées. Autorise-les pour Le Village dans les réglages de ton téléphone, puis reviens ici.</p>` : pret ? `<div class="ligne"><button class="or" data-notif="oui">Activer les notifications</button>${inviter ? `<button data-installer>Installer l'app</button>` : ""}</div>` : ""}
@@ -90,15 +90,21 @@ function blocNotifs() {
 async function preparerNotifs() { if (!possible() || iphone && !installee) return;
   navigator.clearAppBadge?.().catch(() => {});
   const s = await navigator.serviceWorker.register("sw.js"), [abo, k] = await Promise.all([s.pushManager.getSubscription(), google("clePush")]);
-  cle = k; abonnee = !!abo && Notification.permission === "granted" && lire("notif", false); if (abonnee && vue === "accueil") afficher() }
+  cle = k; abonnee = !!abo && Notification.permission === "granted" && lire("notif", false); cloche() }
 async function activerNotifs(oui) {
-  if (oui && await Notification.requestPermission() !== "granted") { afficher(); return dire("Les notifications ne sont pas autorisées.") }
+  if (oui && await Notification.requestPermission() !== "granted") { cloche(); return dire("Les notifications ne sont pas autorisées.") }
   await navigator.serviceWorker.register("sw.js"); // échoue tout de suite s'il y a un problème, au lieu d'attendre sans fin
   const s = await navigator.serviceWorker.ready, abo = await s.pushManager.getSubscription();
   if (oui) { cle ??= await google("clePush"); const a = abo || await s.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle }); await google("abonner", { abo: a.endpoint }) }
   else if (abo) { await google("desabonner", { abo: abo.endpoint }); await abo.unsubscribe() }
-  abonnee = oui; garder("notif", oui); afficher(); dire(oui ? "C'est fait. Une première notification arrive." : "Les notifications sont coupées.") }
+  abonnee = oui; garder("notif", oui); cloche(); dire(oui ? "C'est fait. Une première notification arrive." : "Les notifications sont coupées.") }
 if (possible()) navigator.serviceWorker.addEventListener("message", async ev => { if (!Object.hasOwn(vues, ev.data?.page) || !D) return; await recharger().catch(() => {}); location.hash = ev.data.page });
+
+/** La cloche en haut à droite : son compteur, et le contenu de sa fenêtre si elle est ouverte. */
+function cloche() { const n = Object.keys(phrases).reduce((t, k) => t + pasVus(k).length, 0);
+  $("#cloche span").textContent = n ? (n > 9 ? "9+" : n) : ""; $("#cloche").setAttribute("aria-label", n ? `Notifications, ${n} à découvrir` : "Notifications");
+  if ($("#dlgNotifs").open) remplirNotifs() }
+const remplirNotifs = () => $("#notifs").innerHTML = (quoiDeNeuf() || `<section class="quoi"><h2>Quoi de neuf ?</h2><p>Tu as tout vu, tu es à jour.</p></section>`) + blocNotifs();
 
 // ---------- Morceaux de page ----------
 const icones = { accueil:"M3 12 12 4l9 8M6 10v10h12V10", membres:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500", agenda:"M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4", offres:"M3 12V4h8l10 10-8 8zM7.500 8.500h.01", sondages:"M5 20v-7M12 20V4M19 20v-11", photos:"M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" };
@@ -156,7 +162,7 @@ const vues = {
     <section><div class="tete"><h2>Prochaine rencontre</h2></div>${rdv()}</section>
     <section><div class="tete"><h2>Les actus du Village</h2><p class="doux">Rencontres en duo, projets communs : ce qui naît entre nous.</p></div><div class="actus">${actualites(2)}</div><div class="ligne" style="margin-top:18px"><button class="or" data-raconter>Publier une actu</button><a class="bouton" href="#actus">Toutes les actus</a></div></section>
     <section><div class="tete"><h2>${D.membres.length} femmes à découvrir</h2></div><div class="fresque">${D.membres.map(visage).join("")}<a class="toutes" href="#membres">Voir tout</a></div><div class="ligne" style="margin-top:18px"><a class="bouton or" href="#membres">Voir les membres</a><a class="bouton" href="#offres">Voir les offres</a></div></section>
-    ${p ? `<section><div class="tete"><h2>Tu as raté la dernière soirée ?</h2></div>${passe(p)}</section>` : ""}${blocNotifs()}` },
+    ${p ? `<section><div class="tete"><h2>Tu as raté la dernière soirée ?</h2></div>${passe(p)}</section>` : ""}` },
   actus: () => `<div class="tete"><h1>Les actus du Village</h1><p class="doux">Rencontres en duo, projets communs : ce qui naît entre nous.</p></div><button class="or" data-raconter>Publier une actu</button><div class="actus" style="margin-top:22px">${actualites()}</div>`,
   membres: () => `<div class="tete"><h1>Les membres</h1></div><label for="cherche">Chercher un nom, un métier</label><input id="cherche" type="search" value="${e(mot)}">
     <div class="filtres">${["Toutes", "Nouvelles", ...new Set(D.membres.map(m => m.cat).filter(Boolean))].map(c => `<button data-cat="${e(c)}" aria-pressed="${c === cat}">${e(c)}</button>`).join("")}</div><div class="membres" id="liste">${listeMembres()}</div>`,
@@ -172,7 +178,7 @@ const vues = {
 };
 function afficher() { marquerVu(vue); $("#vue").innerHTML = vues[vue]();
   document.querySelectorAll("#vue img[data-src]").forEach(i => guetteur.observe(i));
-  $("#onglets").innerHTML = Object.keys(noms).map(k => { const n = pasVus(k === "accueil" ? "actus" : k).length; return `<a href="#${k}"${k === vue || k === "accueil" && vue === "actus" ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[k]}"/></svg>${noms[k]}${n ? `<span class="pastille" aria-label="${n} à découvrir">${n > 9 ? "9+" : n}</span>` : ""}</a>` }).join("") }
+  $("#onglets").innerHTML = Object.keys(noms).map(k => { const n = pasVus(k === "accueil" ? "actus" : k).length; return `<a href="#${k}"${k === vue || k === "accueil" && vue === "actus" ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[k]}"/></svg>${noms[k]}${n ? `<span class="pastille" aria-label="${n} à découvrir">${n > 9 ? "9+" : n}</span>` : ""}</a>` }).join(""); cloche() }
 function aller() { if (!D) return; const h = location.hash.slice(1); vue = Object.hasOwn(vues, h) ? h : "accueil"; afficher(); scrollTo(0, 0) }
 const carteLieu = l => `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(l)}" target="_blank" rel="noopener">${e(l)}</a>`;
 /** Rend cliquables les mails, numéros et adresses de site écrits dans un texte. */
@@ -224,7 +230,8 @@ document.addEventListener("click", async ev => { const t = ev.target.closest("bu
   else if (d.enlever) { const l = { "#oApercu": photosOffre, "#aApercu": photosActu, "#pApercu": photosSoiree }[d.ou]; l.splice(+d.enlever, 1); vignettes(l, d.ou) }
   else if (t.id === "nouvelle") { $("#oQui").innerHTML = choix(); $("#oFin").min = iso(new Date()); $("#dlgOffre").showModal() }
   else if (d.notif) { if (DEMO) return dire("Dans l'aperçu, rien n'est envoyé. Le bouton marchera dans la vraie app."); const y = scrollY; await pendant(t, () => activerNotifs(d.notif === "oui")); scrollTo(0, y) }
-  else if ("installer" in d) { await inviter?.prompt(); inviter = null; afficher() }
+  else if ("installer" in d) { await inviter?.prompt(); inviter = null; cloche() }
+  else if (t.id === "cloche") { $("#dlgNotifs").showModal(); remplirNotifs() }
   else if ("raconter" in d) { $("#aQui").innerHTML = choix(); $("#aAvec").innerHTML = choix().replace("Choisir mon nom", "Personne en particulier").replace(" selected", ""); $("#dlgActu").showModal() }
   else if (t.id === "ajout") { $("#pQui").innerHTML = choix(); $("#pAlbum").innerHTML = [...passees(), ...prochaines()].map(r => `<option value="${r.date}">${album(r.date)}</option>`).join("") + `<option value="">Autre</option>`; $("#dlgPhotos").showModal() }
 });
@@ -252,7 +259,7 @@ document.addEventListener("submit", async ev => { ev.preventDefault(); const f =
     if (await pendant(b, async () => { while (photosSoiree.length) { await envoyer("photo", { pour: "soiree", album: a, qui: moi, donnees: photosSoiree[0] }); photosSoiree.shift(); vignettes(photosSoiree, "#pApercu") } })) { $("#dlgPhotos").close(); await recharger().catch(() => {}); dire("Merci pour les photos !") } } });
 if (DEMO) document.addEventListener("click", ev => { const a = ev.target.closest('a[href^="tel:"],a[href^="mailto:"],a[href^="sms:"]'); if (!a) return;
   dire("Si rien ne s'ouvre, c'est l'aperçu qui bloque. Dans la vraie app, ça s'ouvre directement.") });
-addEventListener("hashchange", aller);
+addEventListener("hashchange", () => { $("#dlgNotifs").close(); aller() });
 ouvrir();
 
 // Garde une offre en cours de saisie si la page se met à jour pendant l'aperçu.

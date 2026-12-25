@@ -4,9 +4,10 @@
 <meta name="robots" content="noindex"><meta name="theme-color" content="#3E0B14"><meta name="apple-mobile-web-app-title" content="Le Village">
 <link rel="apple-touch-icon" href="img/icone.png"><link rel="icon" href="img/icone.png"><link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="style.css"></head><body>
-<header><a href="#accueil" aria-label="Accueil"><img src="img/logo.png" alt="Le Village des Entrepreneures" width="635" height="255"></a></header>
+<header><a href="#accueil" aria-label="Accueil"><img src="img/logo.png" alt="Le Village des Entrepreneures" width="635" height="255"></a><button id="cloche" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg><span aria-hidden="true"></span></button></header>
 <main id="vue" tabindex="-1"></main>
 <nav aria-label="Rubriques" id="onglets"></nav>
+<dialog id="dlgNotifs"><div id="notifs"></div><button class="or" data-fermer>Fermer</button></dialog>
 <dialog id="fiche"></dialog>
 <dialog id="dlgPhotos"><form id="fPhotos"><h2>Ajouter des photos</h2>
 <label for="pQui">Je suis</label><select id="pQui" required></select>
