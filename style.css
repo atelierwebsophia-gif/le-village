@@ -74,3 +74,4 @@ header{position:relative;max-width:1000px;margin:auto}#cloche{position:absolute;
 #notifs{display:grid;gap:26px;margin-bottom:22px}#notifs section{margin:0}#notifs .rdv{background:var(--fond)}
 /* Le contour de repérage n'apparaît que si on navigue au clavier, jamais au toucher */
 html:not(.clavier) :focus-visible,main:focus-visible{outline:0!important}
+@media(prefers-reduced-motion:no-preference){.maj header img{animation:maj 1.4s ease-in-out infinite alternate}}@keyframes maj{to{opacity:.55}}

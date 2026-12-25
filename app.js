@@ -15,23 +15,39 @@ async function google(action, plus = {}) {
   if (!j.ok) throw j.erreur === "code" || j.erreur === "attendre" ? new Refus(j.erreur) : new Error(j.erreur);
   return j.resultat;
 }
-// Dans l'aperçu, tout reste dans cette page.
-const demo = {
+/** Reporte tout de suite dans l'app ce qui vient d'être enregistré, sans attendre une relecture complète. */
+const reporter = {
   presence: ({ date, qui, oui }) => { const r = D.rencontres.find(x => x.date === date); r.reponses = [...r.reponses.filter(x => x.id !== qui), { id: qui, nom: membre(qui).nom, oui }] },
-  offre: o => { const cle = crypto.randomUUID(); D.offres.unshift({ ...o, n: cle.slice(0, 8) }); return cle },
+  offre: (o, cle) => { D.offres.unshift({ ...o, n: cle.slice(0, 8) }) },
   retirerOffre: ({ cle }) => { D.offres = D.offres.filter(o => o.n !== cle.slice(0, 8)) },
-  actu: a => { const cle = crypto.randomUUID(); (D.actus ??= []).unshift({ ...a, date: iso(new Date()), n: cle.slice(0, 8) }); return cle },
+  actu: (a, cle) => { (D.actus ??= []).unshift({ ...a, date: iso(new Date()), n: cle.slice(0, 8) }) },
   retirerActu: ({ cle }) => { D.actus = D.actus.filter(a => a.n !== cle.slice(0, 8)) },
-  photo: ({ pour, album, donnees }) => { if (pour === "soiree") D.photos.unshift({ id: donnees, album }); return donnees }
+  photo: ({ pour, album, donnees }, id) => { if (id !== donnees) { images.set(id, Promise.resolve(donnees)); ranger(id, donnees) } if (pour === "soiree") D.photos.unshift({ id, album }) }
 };
-const envoyer = async (action, plus) => DEMO ? demo[action](plus) : google(action, plus);
+/** Dans l'aperçu, rien n'est envoyé : tout reste dans la page. */
+async function envoyer(action, plus) {
+  const r = !DEMO ? await google(action, plus) : action === "photo" ? plus.donnees : crypto.randomUUID();
+  reporter[action](plus, r); tour++; if (!DEMO) garder("tout", D);
+  return r;
+}
 
 // ---------- Images : chargées une par une quand elles arrivent à l'écran ----------
-const images = new Map(); let file = Promise.resolve(), autre = Promise.resolve();
+const images = new Map(), files = Array(4).fill(Promise.resolve()); let suivante = 0;
+/** Les photos déjà vues restent sur le téléphone : elles ne sont téléchargées qu'une fois. */
+const reserve = () => caches.open("village-images"), adresse = id => "image/" + encodeURIComponent(id);
+const ranger = (id, donnees) => reserve().then(c => c.put(adresse(id), new Response(donnees))).catch(() => {});
+async function chercher(id) {
+  const garde = await reserve().then(c => c.match(adresse(id))).catch(() => null);
+  if (garde) return garde.text();
+  const f = suivante++ % files.length, p = files[f].catch(() => {}).then(() => google("image", { id }));
+  files[f] = p; const donnees = await p; ranger(id, donnees); return donnees;
+}
+/** Efface du téléphone les photos retirées de l'app. */
+async function trier() { const c = await reserve(), ids = new Set([...D.photos.map(p => p.id), ...[...D.offres, ...(D.actus || [])].flatMap(x => x.photos || [])].map(id => new URL(adresse(id), location.href).href));
+  for (const r of await c.keys()) if (!ids.has(r.url)) await c.delete(r) }
 function charger(id) {
   if (/^(img\/|data:)/.test(id)) return Promise.resolve(id);
-  if (!images.has(id)) { const p = (images.size % 2 ? file : autre).catch(() => {}).then(() => google("image", { id }));
-    if (images.size % 2) file = p; else autre = p; images.set(id, p); p.catch(() => images.delete(id)) }
+  if (!images.has(id)) { const p = chercher(id); images.set(id, p); p.catch(() => images.delete(id)) }
   return images.get(id);
 }
 const guetteur = new IntersectionObserver(l => l.forEach(async x => { if (!x.isIntersecting) return; const i = x.target; guetteur.unobserve(i);
@@ -43,10 +59,10 @@ const portrait = (m, alt = "") => `<img src="${P[m.id] || RIEN}" alt="${e(alt)}"
 async function reduire(fichier) {
   const url = URL.createObjectURL(fichier), i = new Image();
   try { i.src = url; await i.decode() } finally { URL.revokeObjectURL(url) }
-  const k = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
+  const k = Math.min(1, 1280 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
   c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
   const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", .82);
+  return c.toDataURL("image/jpeg", .78);
 }
 
 // ---------- Dates ----------
@@ -89,8 +105,8 @@ function blocNotifs() {
 /** Vérifie si ce téléphone est inscrit, et prépare la clé pour répondre tout de suite à l'appui sur le bouton. */
 async function preparerNotifs() { if (!possible() || iphone && !installee) return;
   navigator.clearAppBadge?.().catch(() => {});
-  const s = await navigator.serviceWorker.register("sw.js"), [abo, k] = await Promise.all([s.pushManager.getSubscription(), google("clePush")]);
-  cle = k; abonnee = !!abo && Notification.permission === "granted" && lire("notif", false); cloche() }
+  const s = await navigator.serviceWorker.register("sw.js"), [abo, k] = await Promise.all([s.pushManager.getSubscription(), lire("cle", null) || google("clePush")]);
+  cle = k; garder("cle", k); abonnee = !!abo && Notification.permission === "granted" && lire("notif", false); cloche() }
 async function activerNotifs(oui) {
   if (oui && await Notification.requestPermission() !== "granted") { cloche(); return dire("Les notifications ne sont pas autorisées.") }
   await navigator.serviceWorker.register("sw.js"); // échoue tout de suite s'il y a un problème, au lieu d'attendre sans fin
@@ -98,7 +114,7 @@ async function activerNotifs(oui) {
   if (oui) { cle ??= await google("clePush"); const a = abo || await s.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle }); await google("abonner", { abo: a.endpoint }) }
   else if (abo) { await google("desabonner", { abo: abo.endpoint }); await abo.unsubscribe() }
   abonnee = oui; garder("notif", oui); cloche(); dire(oui ? "C'est fait. Une première notification arrive." : "Les notifications sont coupées.") }
-if (possible()) navigator.serviceWorker.addEventListener("message", async ev => { if (!Object.hasOwn(vues, ev.data?.page) || !D) return; await recharger().catch(() => {}); location.hash = ev.data.page });
+if (possible()) navigator.serviceWorker.addEventListener("message", async ev => { if (!Object.hasOwn(vues, ev.data?.page) || !D) return; location.hash = ev.data.page; rafraichir() });
 
 /** La cloche en haut à droite : son compteur, et le contenu de sa fenêtre si elle est ouverte. */
 function cloche() { const n = Object.keys(phrases).reduce((t, k) => t + pasVus(k).length, 0);
@@ -193,27 +209,50 @@ const vignettes = (l, ou) => $(ou).innerHTML = l.map((p, i) => `<button type="bu
 const RATE = "Ça n'a pas marché. Vérifie ta connexion et réessaie.";
 /** Bloque le bouton pendant l'envoi, puis montre le résultat. */
 async function pendant(b, faire) { const t = b.textContent; b.disabled = true; b.textContent = "Envoi en cours";
-  try { await faire(); return true } catch (err) { if (err instanceof Refus) { $("dialog[open]")?.close(); entree("Le code a changé. Demande le nouveau à Sophia.") } else dire(RATE); return false } finally { b.disabled = false; b.textContent = t } }
+  try { await faire(); return true } catch (err) { if (err.message === "code") { $("dialog[open]")?.close(); oublierTout(); entree("Le code a changé. Demande le nouveau à Sophia.") } else dire(err.message === "attendre" ? "Réessaie dans 10 minutes." : RATE); return false } finally { b.disabled = false; b.textContent = t } }
 
 // ---------- Entrée avec le code ----------
 function entree(erreur = "") { D = null; document.body.classList.add("ferme");
   $("#vue").innerHTML = `<form class="acces" id="fCode"><h1>Bienvenue au Village</h1><p>Cette application est réservée aux membres.</p><label for="code">Code d'accès</label><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" required><p role="alert">${e(erreur)}</p><button class="or">Entrer</button>${DEMO ? `<p class="note">Aperçu : tape le mot que tu veux pour entrer.</p>` : ""}</form>` }
 async function ouvrir() {
   if (!code) return entree();
+  // Le contenu de la dernière visite s'affiche tout de suite, puis se met à jour.
+  const garde = !DEMO && code === lire("code", "") && lire("tout", null);
+  if (garde) { D = garde; P = lire("portraits", {}); entrer(); preparerNotifs().catch(() => {}); await rafraichir(true); return lirePortraits().catch(() => {}) }
   if (!$("#fCode")) $("#vue").innerHTML = `<p class="note" style="text-align:center">Ouverture du Village</p>`;
   try {
     if (DEMO) { D = structuredClone(window.DONNEES); D.membres.forEach(m => P[m.id] = `img/${m.id}.jpg`) }
-    else { P = lire("portraits", {}); D = await google("tout") }
-    garder("code", code); document.body.classList.remove("ferme"); if (!membre(moi)) moi = ""; preparerVus(); aller();
+    else { P = lire("portraits", {}); D = await google("tout"); garder("tout", D) }
+    garder("code", code); entrer();
     preparerNotifs().catch(() => {});
-    if (!DEMO) { P = await google("portraits"); garder("portraits", P); if (!$("dialog[open]") && vue !== "membres") afficher(); else if (vue === "membres") $("#liste").innerHTML = listeMembres() }
+    if (!DEMO) await lirePortraits();
   } catch (err) {
     if (D) return;
-    if (err instanceof Refus) { code = ""; garder("code", ""); entree(err.message === "attendre" ? "Trop d'essais. Réessaie dans 10 minutes." : "Ce code ne fonctionne pas.") }
+    if (err instanceof Refus) { oublierTout(); entree(err.message === "attendre" ? "Trop d'essais. Réessaie dans 10 minutes." : "Ce code ne fonctionne pas.") }
     else entree(RATE);
   }
 }
-const recharger = async () => { if (!DEMO) D = await google("tout"); afficher() };
+function entrer() { document.body.classList.remove("ferme"); if (!membre(moi)) moi = ""; preparerVus(); aller() }
+/** Quand le code n'est plus bon, rien du Village ne reste sur le téléphone. */
+function oublierTout() { code = ""; D = null; P = {}; images.clear(); ["code", "tout", "portraits", "portraitsLe"].forEach(k => { try { localStorage.removeItem("village-" + k) } catch {} }); self.caches?.delete("village-images").catch(() => {}) }
+/** Redessine la page sans la faire bouger, et sans couper une saisie en cours. */
+function redessiner() { const a = document.activeElement;
+  if (vue === "membres" && $("#liste")) { $("#liste").innerHTML = listeMembres(); return cloche() }
+  if ($("#vue").contains(a) && a.matches("input,select")) return cloche();
+  const y = scrollY; afficher(); scrollTo(0, y) }
+let tour = 0;
+/** Relit tout chez Google en arrière-plan. Une réponse dépassée par un envoi plus récent est ignorée. */
+async function rafraichir(prevenirSiRate) { if (DEMO) return; const t = ++tour; document.body.classList.add("maj");
+  try { const n = await google("tout"); if (t !== tour || !D) return;
+    const change = JSON.stringify(n) !== JSON.stringify(D); D = n; garder("tout", D); preparerVus(); if (change) redessiner(); else cloche(); trier().catch(() => {}) }
+  catch (err) { if (err.message === "code") { $("dialog[open]")?.close(); oublierTout(); entree("Le code a changé. Demande le nouveau à Sophia.") } else if (prevenirSiRate && D) dire("Pas de connexion : voici les dernières infos enregistrées.") }
+  finally { if (t === tour) document.body.classList.remove("maj") } }
+/** Les portraits changent rarement : relus une fois par jour, ou quand une membre arrive. */
+async function lirePortraits() { if (!D) return; const qui = D.membres.map(m => m.id).join(), le = lire("portraitsLe", {});
+  if (Object.keys(P).length && le.qui === qui && Date.now() - le.t < 864e5) return;
+  const p = await google("portraits"); if (!D) return; P = p; garder("portraits", P); garder("portraitsLe", { qui, t: Date.now() }); redessiner() }
+/** Montre le résultat d'un envoi aussitôt, puis vérifie chez Google sans faire attendre. */
+const montrer = () => { redessiner(); rafraichir() };
 
 // ---------- Actions ----------
 document.addEventListener("click", async ev => { const t = ev.target.closest("button");
@@ -224,8 +263,8 @@ document.addEventListener("click", async ev => { const t = ev.target.closest("bu
   else if ("fermer" in d) t.closest("dialog").close();
   else if (d.cat) { cat = d.cat; const x = $(".filtres").scrollLeft; afficher(); $(".filtres").scrollLeft = x }
   else if (d.rep) { if (!moi) { dire("Choisis d'abord ton nom."); return $("#moi").focus() }
-    const y = scrollY; if (await pendant(t, async () => { await envoyer("presence", { date: d.date, qui: moi, oui: d.rep === "oui" }); await recharger() })) { scrollTo(0, y); dire(d.rep === "oui" ? "C'est noté, à bientôt !" : "C'est noté. Tu auras le récap ici.") } }
-  else if (d.retirer) { if (d.sur) await pendant(t, async () => { await envoyer(d.action, { cle: cles[d.retirer] }); delete cles[d.retirer]; garder("cles", cles); await recharger() }); else { d.sur = 1; t.textContent = "Confirmer le retrait" } }
+    const y = scrollY; if (await pendant(t, async () => { await envoyer("presence", { date: d.date, qui: moi, oui: d.rep === "oui" }) })) { montrer(); scrollTo(0, y); dire(d.rep === "oui" ? "C'est noté, à bientôt !" : "C'est noté. Tu auras le récap ici.") } }
+  else if (d.retirer) { if (d.sur) await pendant(t, async () => { await envoyer(d.action, { cle: cles[d.retirer] }); delete cles[d.retirer]; garder("cles", cles); montrer() }); else { d.sur = 1; t.textContent = "Confirmer le retrait" } }
   else if (d.grande) { $("#grande").innerHTML = photo(d.grande, "Photo agrandie") + `<button class="or" data-fermer>Fermer</button>`; $("#grande").showModal(); const i = $("#grande img"); if (i.dataset.src) guetteur.observe(i) }
   else if (d.enlever) { const l = { "#oApercu": photosOffre, "#aApercu": photosActu, "#pApercu": photosSoiree }[d.ou]; l.splice(+d.enlever, 1); vignettes(l, d.ou) }
   else if (t.id === "nouvelle") { $("#oQui").innerHTML = choix(); $("#oFin").min = iso(new Date()); $("#dlgOffre").showModal() }
@@ -246,17 +285,15 @@ document.addEventListener("change", ev => { const t = ev.target;
 document.addEventListener("submit", async ev => { ev.preventDefault(); const f = ev.target, b = f.querySelector(".or");
   if (f.id === "fCode") { code = $("#code").value.trim(); b.disabled = true; await ouvrir() }
   if (f.id === "fOffre") { moi = $("#oQui").value; garder("moi", moi);
-    if (await pendant(b, async () => { const photos = [];
-      for (const p of photosOffre) photos.push(await envoyer("photo", { pour: "offre", qui: moi, donnees: p }));
+    if (await pendant(b, async () => { const photos = await Promise.all(photosOffre.map(p => envoyer("photo", { pour: "offre", qui: moi, donnees: p })));
       const cle = await envoyer("offre", { qui: moi, titre: $("#oTitre").value.trim(), texte: $("#oTexte").value.trim(), fin: $("#oFin").value, photos });
-      cles[cle.slice(0, 8)] = cle; garder("cles", cles) })) { f.reset(); photosOffre = []; vignettes([], "#oApercu"); $("#dlgOffre").close(); await recharger().catch(() => {}); dire("Ton offre est en ligne dans l'app.") } }
+      cles[cle.slice(0, 8)] = cle; garder("cles", cles) })) { f.reset(); photosOffre = []; vignettes([], "#oApercu"); $("#dlgOffre").close(); montrer(); dire("Ton offre est en ligne dans l'app.") } }
   if (f.id === "fActu") { moi = $("#aQui").value; garder("moi", moi); const avec = $("#aAvec").value; if (avec === moi) return dire("Choisis une autre membre que toi.");
-    if (await pendant(b, async () => { const photos = [];
-      for (const p of photosActu) photos.push(await envoyer("photo", { pour: "actu", qui: moi, donnees: p }));
+    if (await pendant(b, async () => { const photos = await Promise.all(photosActu.map(p => envoyer("photo", { pour: "actu", qui: moi, donnees: p })));
       const cle = await envoyer("actu", { qui: moi, avec, titre: $("#aTitre").value.trim(), texte: $("#aTexte").value.trim(), photos });
-      cles[cle.slice(0, 8)] = cle; garder("cles", cles) })) { f.reset(); photosActu = []; vignettes([], "#aApercu"); $("#dlgActu").close(); await recharger().catch(() => {}); location.hash = "actus"; dire("Ton actu est en ligne dans l'app.") } }
+      cles[cle.slice(0, 8)] = cle; garder("cles", cles) })) { f.reset(); photosActu = []; vignettes([], "#aApercu"); $("#dlgActu").close(); montrer(); location.hash = "actus"; dire("Ton actu est en ligne dans l'app.") } }
   if (f.id === "fPhotos") { if (!photosSoiree.length) return dire("Choisis au moins une photo."); moi = $("#pQui").value; garder("moi", moi); const a = $("#pAlbum").value;
-    if (await pendant(b, async () => { while (photosSoiree.length) { await envoyer("photo", { pour: "soiree", album: a, qui: moi, donnees: photosSoiree[0] }); photosSoiree.shift(); vignettes(photosSoiree, "#pApercu") } })) { $("#dlgPhotos").close(); await recharger().catch(() => {}); dire("Merci pour les photos !") } } });
+    if (await pendant(b, async () => { while (photosSoiree.length) { await envoyer("photo", { pour: "soiree", album: a, qui: moi, donnees: photosSoiree[0] }); photosSoiree.shift(); vignettes(photosSoiree, "#pApercu") } })) { $("#dlgPhotos").close(); montrer(); dire("Merci pour les photos !") } } });
 if (DEMO) document.addEventListener("click", ev => { const a = ev.target.closest('a[href^="tel:"],a[href^="mailto:"],a[href^="sms:"]'); if (!a) return;
   dire("Si rien ne s'ouvre, c'est l'aperçu qui bloque. Dans la vraie app, ça s'ouvre directement.") });
 addEventListener("keydown", e => { if (e.key === "Tab") document.documentElement.classList.add("clavier") });
