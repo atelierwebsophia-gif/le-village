@@ -106,7 +106,8 @@ function blocNotifs() {
 async function preparerNotifs() { if (!possible() || iphone && !installee) return;
   navigator.clearAppBadge?.().catch(() => {});
   const s = await navigator.serviceWorker.register("sw.js"), [abo, k] = await Promise.all([s.pushManager.getSubscription(), lire("cle", null) || google("clePush")]);
-  cle = k; garder("cle", k); abonnee = !!abo && Notification.permission === "granted" && lire("notif", false); cloche() }
+  cle = k; garder("cle", k); abonnee = !!abo && Notification.permission === "granted" && lire("notif", false); cloche();
+  if (abonnee) google("reinscrire", { abo: abo.endpoint }).catch(() => {}) }
 async function activerNotifs(oui) {
   if (oui && await Notification.requestPermission() !== "granted") { cloche(); return dire("Les notifications ne sont pas autorisées.") }
   await navigator.serviceWorker.register("sw.js"); // échoue tout de suite s'il y a un problème, au lieu d'attendre sans fin
